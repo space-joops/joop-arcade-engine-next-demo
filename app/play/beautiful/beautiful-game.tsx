@@ -95,6 +95,48 @@ const FuelSvg = () => (
   </svg>
 );
 
+const BackgroundPlanet = ({ cam }: { cam: Vec }) => (
+  <div 
+    className="absolute top-1/4 left-1/4 opacity-90 pointer-events-none" 
+    style={{ 
+      width: '120vmax', 
+      height: '120vmax',
+      transform: `translate(${-cam.x * 100 - 50}%, ${-cam.y * 100 - 50}%)`
+    }}
+  >
+    <svg viewBox="0 0 1000 1000" className="w-full h-full">
+      <defs>
+        <radialGradient id="planetGrad" cx="30%" cy="30%" r="70%">
+          <stop offset="0%" stopColor="#38bdf8" />
+          <stop offset="40%" stopColor="#1e3a8a" />
+          <stop offset="80%" stopColor="#0f172a" />
+          <stop offset="100%" stopColor="#020617" />
+        </radialGradient>
+        <radialGradient id="atmosphere" cx="50%" cy="50%" r="50%">
+          <stop offset="85%" stopColor="transparent" />
+          <stop offset="98%" stopColor="rgba(56, 189, 248, 0.5)" />
+          <stop offset="100%" stopColor="transparent" />
+        </radialGradient>
+        <filter id="noise">
+          <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise" />
+          <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0.25 0" in="noise" result="coloredNoise" />
+          <feComposite operator="in" in="coloredNoise" in2="SourceGraphic" result="texture" />
+          <feBlend mode="multiply" in="texture" in2="SourceGraphic" />
+        </filter>
+      </defs>
+      
+      {/* Atmosphere Glow */}
+      <circle cx="500" cy="500" r="430" fill="url(#atmosphere)" filter="blur(10px)" />
+      
+      {/* Planet Body with Crater Texture */}
+      <circle cx="500" cy="500" r="400" fill="url(#planetGrad)" filter="url(#noise)" />
+      
+      {/* Shadow (Eclipse effect) */}
+      <path d="M 100 500 A 400 400 0 0 0 900 500 A 400 250 0 0 1 100 500 Z" fill="rgba(0,0,0,0.7)" filter="blur(25px)" />
+    </svg>
+  </div>
+);
+
 
 export function BeautifulGame() {
   const posRef = useRef<Vec>({ x: 0.5, y: 0.5 });
@@ -249,7 +291,15 @@ export function BeautifulGame() {
           p.life += dt;
           return p;
         })
-        .filter(p => p.life < p.maxLife && Math.hypot(posRef.current.x - p.x, posRef.current.y - p.y) > 0.03);
+        .filter(p => {
+          let pdx = posRef.current.x - p.x;
+          let pdy = posRef.current.y - p.y;
+          if (pdx > 0.5) pdx -= 1;
+          if (pdx < -0.5) pdx += 1;
+          if (pdy > 0.5) pdy -= 1;
+          if (pdy < -0.5) pdy += 1;
+          return p.life < p.maxLife && Math.hypot(pdx, pdy) > 0.03;
+        });
 
       setView(prev => ({
         ...prev,
@@ -293,7 +343,6 @@ export function BeautifulGame() {
   };
 
   const bgShift1 = { x: -view.cam.x * 200, y: -view.cam.y * 200 };
-  const bgShift2 = { x: -view.cam.x * 500, y: -view.cam.y * 500 };
   
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-[#030612] font-sans text-neutral-100 selection:bg-cyan-500/30">
@@ -302,15 +351,9 @@ export function BeautifulGame() {
         className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MDAiIGhlaWdodD0iNDAwIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSJub25lIi8+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iMSIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iMC44Ii8+PGNpcmNsZSBjeD0iMTgwIiBjeT0iMTIwIiByPSIxIiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIwLjUiLz48Y2lyY2xlIGN4PSIyNTAiIGN5PSIzMTAiIHI9IjAuNSIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iMC42Ii8+PGNpcmNsZSBjeD0iMzYwIiBjeT0iMjAwIiByPSIxLjUiIGZpbGw9IiNmZmYiIG9wYWNpdHk9IjAuNCIvPjwvc3ZnPg==')] opacity-60"
         style={{ backgroundPosition: `${bgShift1.x}px ${bgShift1.y}px` }}
       />
-      {/* Background Layer 2: Nebula */}
-      <div 
-        className="absolute inset-0 opacity-60 mix-blend-screen pointer-events-none"
-        style={{ 
-          backgroundImage: 'radial-gradient(ellipse at 40% 30%, rgba(139, 92, 246, 0.4) 0%, transparent 40%), radial-gradient(ellipse at 70% 60%, rgba(14, 165, 233, 0.3) 0%, transparent 50%), radial-gradient(circle at 10% 80%, rgba(236, 72, 153, 0.2) 0%, transparent 40%)',
-          backgroundSize: '800px 800px',
-          backgroundPosition: `${bgShift2.x}px ${bgShift2.y}px`
-        }}
-      />
+      
+      {/* Background Layer 2: 3D Detailed Planet */}
+      <BackgroundPlanet cam={view.cam} />
 
       {/* Invisible Square Arena Mapped to Screen Center */}
       <div className="absolute inset-0 pointer-events-none">
