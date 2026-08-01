@@ -16,6 +16,16 @@
 | [`/play`](https://joop-arcade-engine-next-demo.vercel.app/play) | `<ArcadeGame>` 최소 통합 + `onGameOver` 로 기록 수집 | [`app/play/game.tsx`](./app/play/game.tsx) |
 | [`/play/custom`](https://joop-arcade-engine-next-demo.vercel.app/play/custom) | 공개 props 전체를 프리셋 3종으로 시연 (물리 밸런스 · 영어 i18n · 무음 모드) | [`app/play/custom/custom-game.tsx`](./app/play/custom/custom-game.tsx) |
 | [`/headless`](https://joop-arcade-engine-next-demo.vercel.app/headless) | `/core` 순수 함수만으로 만든 **DOM 렌더러** 시뮬레이터 + RSC 호환성 라이브 검증 | [`app/headless/simulator.tsx`](./app/headless/simulator.tsx) |
+| [`/play/dream`](https://joop-arcade-engine-next-demo.vercel.app/play/dream) | `/core` 위에 새로 쓴 **캔버스 렌더러** — 성운 패럴랙스·블룸·림 라이팅·입자 수거 연출·미니멀 UI | [`app/play/dream/`](./app/play/dream) |
+
+### `/play/dream` — 그래픽만 갈아끼우기
+
+엔진의 캔버스 드로잉(`render.ts`)과 테마는 비공개라 `<ArcadeGame>` 바깥에서 그림을 바꿀 수는 없습니다. 대신 공개된 `joop-arcade-engine/core` 위에 렌더러를 통째로 새로 썼습니다 ([이슈 #2](https://github.com/space-joops/joop-arcade-engine-next-demo/issues/2) 대응):
+
+- **물리·게임성은 전부 엔진 것** — `applyThrust` · `joystickInput` · `collides` · `pickArcadeItem` · `CELESTIALS` · `SUN_POS` · `sunTintAlpha` · `starHash` · `sound`. 자력 반경·기체 반지름·스폰 모델도 엔진 렌더러와 같은 값으로 맞췄습니다.
+- **그림만 이 데모 것** — 다층 성운 패럴랙스, 태양 블룸·아나모픽 스트릭·렌즈 고스트, 대기 산란과 터미네이터가 들어간 행성, 모든 오브젝트의 이중 림 라이팅, 이모지 대신 절차적 쓰레기 형상, "+1" 텍스트 대신 기체로 빨려 들어가는 입자, 반투명 미니멀 HUD.
+- **에셋 파일 0개** — 엔진과 같은 원칙. 성운·행성·광점은 오프스크린 캔버스에 미리 굽고 프레임 루프에서는 `drawImage` 만 합니다.
+- 덤으로 엔진 이슈 [#5](https://github.com/space-joops/joop-arcade-engine/issues/5)(포커스 이탈 시 분사 지속)·[#6](https://github.com/space-joops/joop-arcade-engine/issues/6)(IME 에서 WASD 불능)의 회피 방법도 함께 보여 줍니다 — `e.code` 기반 키맵 + `blur`/`visibilitychange` 해제.
 
 ## 엔진 설치 (Next.js 프로젝트 기준)
 
