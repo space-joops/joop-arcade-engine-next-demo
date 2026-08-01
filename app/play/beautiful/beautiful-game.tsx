@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   applyThrust,
   collides,
+  joystickInput,
   pickArcadeItem,
   DEFAULT_ARCADE_CONFIG,
   type ArcadeConfig,
@@ -14,6 +15,7 @@ import {
 
 const CFG: ArcadeConfig = { ...DEFAULT_ARCADE_CONFIG };
 const SHIP_R = 0.04;
+const RING_RADIUS = 60;
 
 const randomPos = (): Vec => ({
   x: 0.15 + Math.random() * 0.7,
@@ -57,12 +59,17 @@ export function BeautifulGame() {
     itemPos: { x: 0.25, y: 0.3 },
     particles: [] as Particle[],
     isThrusting: false,
+    knob: { x: 0, y: 0 },
+    ring: 0,
   });
   const scoreRef = useRef(0);
+  const joyRef = useRef({ dir: null as Vec | null, strength: 0, ring: 0 });
+  const padRef = useRef<HTMLDivElement>(null);
+  const dragging = useRef(false);
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => keysRef.current.add(e.key.toLowerCase());
-    const onKeyUp = (e: KeyboardEvent) => keysRef.current.delete(e.key.toLowerCase());
+    const onKeyDown = (e: KeyboardEvent) => keysRef.current.add(e.code);
+    const onKeyUp = (e: KeyboardEvent) => keysRef.current.delete(e.code);
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     
@@ -75,10 +82,10 @@ export function BeautifulGame() {
 
       let dx = 0;
       let dy = 0;
-      if (keysRef.current.has("arrowup") || keysRef.current.has("w")) dy -= 1;
-      if (keysRef.current.has("arrowdown") || keysRef.current.has("s")) dy += 1;
-      if (keysRef.current.has("arrowleft") || keysRef.current.has("a")) dx -= 1;
-      if (keysRef.current.has("arrowright") || keysRef.current.has("d")) dx += 1;
+      if (keysRef.current.has("ArrowUp") || keysRef.current.has("KeyW")) dy -= 1;
+      if (keysRef.current.has("ArrowDown") || keysRef.current.has("KeyS")) dy += 1;
+      if (keysRef.current.has("ArrowLeft") || keysRef.current.has("KeyA")) dx -= 1;
+      if (keysRef.current.has("ArrowRight") || keysRef.current.has("KeyD")) dx += 1;
 
       let strength = 0;
       let dir: Vec | null = null;
@@ -86,6 +93,9 @@ export function BeautifulGame() {
         const len = Math.hypot(dx, dy);
         dir = { x: dx / len, y: dy / len };
         strength = 1;
+      } else if (joyRef.current.strength > 0) {
+        dir = joyRef.current.dir;
+        strength = joyRef.current.strength;
       }
 
       velRef.current = applyThrust(velRef.current, dir, strength, dt, CFG, fuelRef.current);
@@ -160,7 +170,8 @@ export function BeautifulGame() {
         })
         .filter(p => p.life < p.maxLife && Math.hypot(posRef.current.x - p.x, posRef.current.y - p.y) > 0.03);
 
-      setView({
+      setView(prev => ({
+        ...prev,
         pos: posRef.current,
         cam: camRef.current,
         fuel: fuelRef.current,
@@ -169,7 +180,7 @@ export function BeautifulGame() {
         itemPos: itemRef.current.pos,
         particles: [...particlesRef.current],
         isThrusting,
-      });
+      }));
       raf = requestAnimationFrame(tick);
     };
 
@@ -180,6 +191,24 @@ export function BeautifulGame() {
       window.removeEventListener("keyup", onKeyUp);
     };
   }, []);
+
+  const updateJoy = (e: React.PointerEvent) => {
+    const pad = padRef.current;
+    if (!pad) return;
+    const rect = pad.getBoundingClientRect();
+    const dx = e.clientX - (rect.left + rect.width / 2);
+    const dy = e.clientY - (rect.top + rect.height / 2);
+    joyRef.current = joystickInput(dx, dy, RING_RADIUS);
+    const len = Math.hypot(dx, dy) || 1;
+    const clamp = Math.min(1, RING_RADIUS / len);
+    setView(prev => ({ ...prev, knob: { x: dx * clamp, y: dy * clamp }, ring: joyRef.current.ring }));
+  };
+
+  const releaseJoy = () => {
+    dragging.current = false;
+    joyRef.current = { dir: null, strength: 0, ring: 0 };
+    setView(prev => ({ ...prev, knob: { x: 0, y: 0 }, ring: 0 }));
+  };
 
   // 패럴랙스 레이어 변위
   const bgShift1 = { x: -view.cam.x * 20, y: -view.cam.y * 20 };
@@ -257,6 +286,24 @@ export function BeautifulGame() {
         ))}
       </div>
 
+      {/* Game Over / Refill Overlay */}
+      {view.fuel <= 0 && (
+        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm pointer-events-auto transition-all">
+          <h2 className="text-4xl font-light tracking-widest text-white mb-6 drop-shadow-[0_0_15px_rgba(255,255,255,0.5)]">
+            OUT OF FUEL
+          </h2>
+          <button
+            onClick={() => {
+              fuelRef.current = CFG.fuel;
+              setView(prev => ({ ...prev, fuel: CFG.fuel }));
+            }}
+            className="px-8 py-3 rounded-full border border-cyan-400/50 bg-cyan-900/30 text-cyan-100 hover:bg-cyan-800/50 hover:border-cyan-300 hover:shadow-[0_0_20px_rgba(34,211,238,0.4)] transition-all tracking-wider text-sm"
+          >
+            REFILL & RESTART
+          </button>
+        </div>
+      )}
+
       {/* UI Overlay */}
       <div className="absolute inset-0 pointer-events-none">
         
@@ -291,9 +338,39 @@ export function BeautifulGame() {
           우주 지도
         </Link>
 
-        {/* Keyboard Instructions */}
-        <div className="absolute bottom-10 left-10 text-[10px] tracking-widest text-white/30 uppercase">
-          WASD or Arrows to move
+        {/* Virtual Joystick */}
+        <div className="absolute bottom-10 left-10 pointer-events-auto touch-none">
+          <div
+            ref={padRef}
+            onPointerDown={(e) => {
+              dragging.current = true;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              updateJoy(e);
+            }}
+            onPointerMove={(e) => dragging.current && updateJoy(e)}
+            onPointerUp={releaseJoy}
+            onPointerCancel={releaseJoy}
+            className="relative h-32 w-32 shrink-0 select-none rounded-full border border-white/10 bg-white/5 backdrop-blur-md shadow-[inset_0_0_20px_rgba(255,255,255,0.05)]"
+          >
+            {[1, 2, 3, 4, 5].map((r) => (
+              <span
+                key={r}
+                className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border transition-colors duration-200 ${
+                  view.ring >= r ? "border-cyan-400/60 shadow-[0_0_10px_rgba(34,211,238,0.3)]" : "border-white/5"
+                }`}
+                style={{ width: (RING_RADIUS * 2 * r) / 5, height: (RING_RADIUS * 2 * r) / 5 }}
+              />
+            ))}
+            <span
+              className="pointer-events-none absolute left-1/2 top-1/2 h-10 w-10 rounded-full bg-gradient-to-br from-cyan-300 to-blue-500 shadow-[0_0_15px_rgba(34,211,238,0.6)]"
+              style={{ transform: `translate(calc(-50% + ${view.knob.x}px), calc(-50% + ${view.knob.y}px))` }}
+            >
+               <span className="absolute inset-1 rounded-full border border-white/40" />
+            </span>
+          </div>
+          <div className="mt-4 text-center text-[10px] tracking-widest text-white/30 uppercase">
+            WASD / Touch to move
+          </div>
         </div>
       </div>
     </div>
