@@ -210,28 +210,32 @@ export function BeautifulGame() {
     setView(prev => ({ ...prev, knob: { x: 0, y: 0 }, ring: 0 }));
   };
 
-  // 패럴랙스 레이어 변위
-  const bgShift1 = { x: -view.cam.x * 20, y: -view.cam.y * 20 };
-  const bgShift2 = { x: -view.cam.x * 50, y: -view.cam.y * 50 };
+  // 패럴랙스 레이어 변위 (background-position용)
+  const bgShift1 = { x: -view.cam.x * 200, y: -view.cam.y * 200 };
+  const bgShift2 = { x: -view.cam.x * 500, y: -view.cam.y * 500 };
   
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#030612] font-sans text-neutral-100">
+    <div className="relative w-screen h-screen flex items-center justify-center overflow-hidden bg-[#030612] font-sans text-neutral-100">
       {/* Layer 1: Stars Parallax */}
       <div 
-        className="absolute inset-[-100%] bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MDAiIGhlaWdodD0iNDAwIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSJub25lIi8+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iMSIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iMC44Ii8+PGNpcmNsZSBjeD0iMTgwIiBjeT0iMTIwIiByPSIxIiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIwLjUiLz48Y2lyY2xlIGN4PSIyNTAiIGN5PSIzMTAiIHI9IjAuNSIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iMC42Ii8+PGNpcmNsZSBjeD0iMzYwIiBjeT0iMjAwIiByPSIxLjUiIGZpbGw9IiNmZmYiIG9wYWNpdHk9IjAuNCIvPjwvc3ZnPg==')] opacity-70"
-        style={{ transform: `translate(${bgShift1.x}px, ${bgShift1.y}px)` }}
+        className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MDAiIGhlaWdodD0iNDAwIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSJub25lIi8+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iMSIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iMC44Ii8+PGNpcmNsZSBjeD0iMTgwIiBjeT0iMTIwIiByPSIxIiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIwLjUiLz48Y2lyY2xlIGN4PSIyNTAiIGN5PSIzMTAiIHI9IjAuNSIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iMC42Ii8+PGNpcmNsZSBjeD0iMzYwIiBjeT0iMjAwIiByPSIxLjUiIGZpbGw9IiNmZmYiIG9wYWNpdHk9IjAuNCIvPjwvc3ZnPg==')] opacity-70"
+        style={{ backgroundPosition: `${bgShift1.x}px ${bgShift1.y}px` }}
       />
       {/* Layer 2: Nebula & Gas Clouds Parallax */}
       <div 
-        className="absolute inset-[-100%] opacity-50 mix-blend-screen pointer-events-none"
+        className="absolute inset-0 opacity-50 mix-blend-screen pointer-events-none"
         style={{ 
           backgroundImage: 'radial-gradient(ellipse at 40% 30%, rgba(139, 92, 246, 0.4) 0%, transparent 40%), radial-gradient(ellipse at 70% 60%, rgba(14, 165, 233, 0.3) 0%, transparent 50%), radial-gradient(circle at 10% 80%, rgba(236, 72, 153, 0.2) 0%, transparent 40%)',
-          transform: `translate(${bgShift2.x}px, ${bgShift2.y}px)`
+          backgroundSize: '800px 800px',
+          backgroundPosition: `${bgShift2.x}px ${bgShift2.y}px`
         }}
       />
 
-      {/* World Arena */}
-      <div className="absolute inset-0">
+      {/* World Arena (Square to prevent physics visual distortion) */}
+      <div 
+        className="relative overflow-hidden border border-white/5 rounded-2xl shadow-[0_0_60px_rgba(0,0,0,0.5)] backdrop-blur-[2px]"
+        style={{ width: 'min(100vw, 100vh)', height: 'min(100vw, 100vh)' }}
+      >
         {/* Item */}
         <div
           className="absolute w-12 h-12 -ml-6 -mt-6 transition-transform duration-500 ease-out flex items-center justify-center"
@@ -295,7 +299,25 @@ export function BeautifulGame() {
           <button
             onClick={() => {
               fuelRef.current = CFG.fuel;
-              setView(prev => ({ ...prev, fuel: CFG.fuel }));
+              scoreRef.current = 0;
+              posRef.current = { x: 0.5, y: 0.5 };
+              velRef.current = { x: 0, y: 0 };
+              camRef.current = { x: 0, y: 0 };
+              itemRef.current = {
+                item: pickArcadeItem(CFG, 1, 0),
+                pos: { x: 0.25, y: 0.3 },
+              };
+              particlesRef.current = [];
+              setView(prev => ({ 
+                ...prev, 
+                fuel: CFG.fuel,
+                score: 0,
+                pos: posRef.current,
+                cam: camRef.current,
+                itemKind: itemRef.current.item.kind,
+                itemPos: itemRef.current.pos,
+                particles: []
+              }));
             }}
             className="px-8 py-3 rounded-full border border-cyan-400/50 bg-cyan-900/30 text-cyan-100 hover:bg-cyan-800/50 hover:border-cyan-300 hover:shadow-[0_0_20px_rgba(34,211,238,0.4)] transition-all tracking-wider text-sm"
           >
