@@ -13,15 +13,22 @@ import {
   type Vec,
 } from "joop-arcade-engine/core";
 
-const CFG: ArcadeConfig = { ...DEFAULT_ARCADE_CONFIG };
+const CFG: ArcadeConfig = { 
+  ...DEFAULT_ARCADE_CONFIG,
+  thrust: 0.1,    // Slower acceleration
+  friction: 0.96, // More friction (stops faster)
+};
 const SHIP_R = 0.04;
 const RING_RADIUS = 60;
 
-const randomPos = (): Vec => ({
-  x: 0.15 + Math.random() * 0.7,
-  y: 0.15 + Math.random() * 0.7,
-});
-const wrap = (n: number) => ((n % 1) + 1) % 1;
+const randomPos = (center: Vec, minRadius = 0.2, maxRadius = 1.5): Vec => {
+  const angle = Math.random() * Math.PI * 2;
+  const dist = minRadius + Math.random() * (maxRadius - minRadius);
+  return {
+    x: center.x + Math.cos(angle) * dist,
+    y: center.y + Math.sin(angle) * dist,
+  };
+};
 
 type Particle = {
   id: number;
@@ -139,29 +146,35 @@ const BackgroundPlanet = ({ cam }: { cam: Vec }) => (
 
 
 export function BeautifulGame() {
-  const posRef = useRef<Vec>({ x: 0.5, y: 0.5 });
+  const posRef = useRef<Vec>({ x: 0, y: 0 });
   const velRef = useRef<Vec>({ x: 0, y: 0 });
   const fuelRef = useRef(CFG.fuel);
   const keysRef = useRef(new Set<string>());
   
-  const itemRef = useRef<{ item: ArcadeItem; pos: Vec }>({
-    item: pickArcadeItem(CFG, 1, 0),
-    pos: { x: 0.25, y: 0.3 },
-  });
+  // Multiple items for space debris
+  const itemsRef = useRef<{ id: number, item: ArcadeItem; pos: Vec }[]>([]);
+  const itemIdRef = useRef(0);
+  
+  if (itemsRef.current.length === 0) {
+    for (let i = 0; i < 40; i++) {
+      itemsRef.current.push({
+        id: ++itemIdRef.current,
+        item: pickArcadeItem(CFG, Math.random(), Math.random()),
+        pos: randomPos({ x: 0, y: 0 }, 0.2, 2.5),
+      });
+    }
+  }
   
   const particlesRef = useRef<Particle[]>([]);
   const particleIdRef = useRef(0);
   
-  const camRef = useRef<Vec>({ x: 0, y: 0 });
   const rotRef = useRef(0);
 
   const [view, setView] = useState({
-    pos: { x: 0.5, y: 0.5 },
-    cam: { x: 0, y: 0 },
+    pos: { x: 0, y: 0 },
     fuel: CFG.fuel,
     score: 0,
-    itemKind: "satellite",
-    itemPos: { x: 0.25, y: 0.3 },
+    items: [] as { id: number, item: ArcadeItem; pos: Vec }[],
     particles: [] as Particle[],
     isThrusting: false,
     knob: { x: 0, y: 0 },
@@ -223,92 +236,83 @@ export function BeautifulGame() {
       }
 
       velRef.current = applyThrust(velRef.current, dir, strength, dt, CFG, fuelRef.current);
+      velRef.current = applyThrust(velRef.current, dir, strength, dt, { ...CFG, thrust: 0.1, friction: 0.95 }, fuelRef.current);
       const isThrusting = strength > 0 && fuelRef.current > 0;
       if (isThrusting) {
         fuelRef.current = Math.max(0, fuelRef.current - CFG.fuelBurn * strength * dt);
       }
 
-      if (Math.hypot(velRef.current.x, velRef.current.y) > 0.02) {
+      if (Math.hypot(velRef.current.x, velRef.current.y) > 0.005) {
         rotRef.current = Math.atan2(velRef.current.y, velRef.current.x) * (180 / Math.PI) + 90;
       }
 
-      const moveX = velRef.current.x * dt;
-      const moveY = velRef.current.y * dt;
-
       posRef.current = {
-        x: wrap(posRef.current.x + moveX),
-        y: wrap(posRef.current.y + moveY),
-      };
-      
-      camRef.current = {
-        x: camRef.current.x + moveX,
-        y: camRef.current.y + moveY,
+        x: posRef.current.x + velRef.current.x * dt,
+        y: posRef.current.y + velRef.current.y * dt,
       };
 
-      const { item, pos: itemPos } = itemRef.current;
-      if (collides(posRef.current, SHIP_R, itemPos, item.size / 2)) {
-        if (item.kind === "fuel") {
-          fuelRef.current = Math.min(CFG.fuel, fuelRef.current + item.value);
-        } else {
-          scoreRef.current += item.value;
+      itemsRef.current = itemsRef.current.filter(i => {
+        if (collides(posRef.current, SHIP_R, i.pos, i.item.size / 2)) {
+          if (i.item.kind === "fuel") {
+            fuelRef.current = Math.min(CFG.fuel, fuelRef.current + i.item.value);
+          } else {
+            scoreRef.current += i.item.value;
+          }
+          
+          for (let p = 0; p < 15; p++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = Math.random() * 0.4 + 0.1;
+            particlesRef.current.push({
+              id: ++particleIdRef.current,
+              x: i.pos.x,
+              y: i.pos.y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              life: 0,
+              maxLife: 0.3 + Math.random() * 0.3,
+            });
+          }
+          return false;
         }
-        
-        for (let i = 0; i < 25; i++) {
-          const angle = Math.random() * Math.PI * 2;
-          const speed = Math.random() * 0.4 + 0.1;
-          particlesRef.current.push({
-            id: ++particleIdRef.current,
-            x: itemPos.x,
-            y: itemPos.y,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed,
-            life: 0,
-            maxLife: 0.4 + Math.random() * 0.4,
-          });
+        if (Math.hypot(posRef.current.x - i.pos.x, posRef.current.y - i.pos.y) > 4) {
+          return false;
         }
+        return true;
+      });
 
-        itemRef.current = {
+      while (itemsRef.current.length < 30) {
+        itemsRef.current.push({
+          id: ++itemIdRef.current,
           item: pickArcadeItem(CFG, Math.random(), Math.random()),
-          pos: randomPos(),
-        };
+          pos: randomPos(posRef.current, 1.5, 2.5),
+        });
       }
 
       particlesRef.current = particlesRef.current
         .map(p => {
           let pdx = posRef.current.x - p.x;
           let pdy = posRef.current.y - p.y;
-          if (pdx > 0.5) pdx -= 1;
-          if (pdx < -0.5) pdx += 1;
-          if (pdy > 0.5) pdy -= 1;
-          if (pdy < -0.5) pdy += 1;
-
           const dist = Math.hypot(pdx, pdy) || 1;
-          p.vx += (pdx / dist) * 2.5 * dt; 
-          p.vy += (pdy / dist) * 2.5 * dt;
+          p.vx += (pdx / dist) * 3.0 * dt; 
+          p.vy += (pdy / dist) * 3.0 * dt;
           
-          p.x = wrap(p.x + p.vx * dt);
-          p.y = wrap(p.y + p.vy * dt);
+          p.x = p.x + p.vx * dt;
+          p.y = p.y + p.vy * dt;
           p.life += dt;
           return p;
         })
         .filter(p => {
           let pdx = posRef.current.x - p.x;
           let pdy = posRef.current.y - p.y;
-          if (pdx > 0.5) pdx -= 1;
-          if (pdx < -0.5) pdx += 1;
-          if (pdy > 0.5) pdy -= 1;
-          if (pdy < -0.5) pdy += 1;
-          return p.life < p.maxLife && Math.hypot(pdx, pdy) > 0.03;
+          return p.life < p.maxLife && Math.hypot(pdx, pdy) > 0.05;
         });
 
       setView(prev => ({
         ...prev,
         pos: posRef.current,
-        cam: camRef.current,
         fuel: fuelRef.current,
         score: scoreRef.current,
-        itemKind: itemRef.current.item.kind,
-        itemPos: itemRef.current.pos,
+        items: [...itemsRef.current],
         particles: [...particlesRef.current],
         isThrusting,
         rot: rotRef.current,
@@ -342,7 +346,7 @@ export function BeautifulGame() {
     setView(prev => ({ ...prev, knob: { x: 0, y: 0 }, ring: 0 }));
   };
 
-  const bgShift1 = { x: -view.cam.x * 200, y: -view.cam.y * 200 };
+  const bgShift1 = { x: -view.pos.x * 200, y: -view.pos.y * 200 };
   
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-[#030612] font-sans text-neutral-100 selection:bg-cyan-500/30">
@@ -353,28 +357,31 @@ export function BeautifulGame() {
       />
       
       {/* Background Layer 2: 3D Detailed Planet */}
-      <BackgroundPlanet cam={view.cam} />
+      <BackgroundPlanet cam={view.pos} />
 
-      {/* Invisible Square Arena Mapped to Screen Center */}
+      {/* Infinite Universe mapped to Screen Center */}
       <div className="absolute inset-0 pointer-events-none">
         
-        {/* Item */}
-        <div
-          className="absolute w-12 h-12 -ml-6 -mt-6"
-          style={{
-            left: `${screen.offsetX + view.itemPos.x * screen.size}px`,
-            top: `${screen.offsetY + view.itemPos.y * screen.size}px`,
-          }}
-        >
-          {view.itemKind === 'fuel' ? <FuelSvg /> : <SatelliteSvg />}
-        </div>
+        {/* Items (Space Debris) */}
+        {view.items.map(i => (
+          <div
+            key={i.id}
+            className="absolute w-12 h-12 -ml-6 -mt-6"
+            style={{
+              left: `${screen.offsetX + (0.5 + i.pos.x - view.pos.x) * screen.size}px`,
+              top: `${screen.offsetY + (0.5 + i.pos.y - view.pos.y) * screen.size}px`,
+            }}
+          >
+            {i.item.kind === 'fuel' ? <FuelSvg /> : <SatelliteSvg />}
+          </div>
+        ))}
 
-        {/* Player Ship (Joops Robot) */}
+        {/* Player Ship (Joops Robot) - ALWAYS IN CENTER */}
         <div
           className="absolute w-14 h-14 -ml-7 -mt-7 flex items-center justify-center transition-transform duration-75"
           style={{
-            left: `${screen.offsetX + view.pos.x * screen.size}px`,
-            top: `${screen.offsetY + view.pos.y * screen.size}px`,
+            left: `${screen.offsetX + 0.5 * screen.size}px`,
+            top: `${screen.offsetY + 0.5 * screen.size}px`,
             transform: `rotate(${view.rot}deg)`,
           }}
         >
@@ -387,8 +394,8 @@ export function BeautifulGame() {
             key={p.id}
             className="absolute w-3 h-3 -ml-1.5 -mt-1.5 rounded-full bg-fuchsia-300 shadow-[0_0_15px_4px_rgba(232,121,249,0.9)]"
             style={{
-              left: `${screen.offsetX + p.x * screen.size}px`,
-              top: `${screen.offsetY + p.y * screen.size}px`,
+              left: `${screen.offsetX + (0.5 + p.x - view.pos.x) * screen.size}px`,
+              top: `${screen.offsetY + (0.5 + p.y - view.pos.y) * screen.size}px`,
               opacity: 1 - (p.life / p.maxLife),
               transform: `scale(${1.5 - (p.life / p.maxLife)})`
             }}
@@ -407,23 +414,27 @@ export function BeautifulGame() {
             onClick={() => {
               fuelRef.current = CFG.fuel;
               scoreRef.current = 0;
-              posRef.current = { x: 0.5, y: 0.5 };
+              posRef.current = { x: 0, y: 0 };
               velRef.current = { x: 0, y: 0 };
-              camRef.current = { x: 0, y: 0 };
               rotRef.current = 0;
-              itemRef.current = {
-                item: pickArcadeItem(CFG, 1, 0),
-                pos: { x: 0.25, y: 0.3 },
-              };
+              
+              itemsRef.current = [];
+              itemIdRef.current = 0;
+              for (let i = 0; i < 40; i++) {
+                itemsRef.current.push({
+                  id: ++itemIdRef.current,
+                  item: pickArcadeItem(CFG, Math.random(), Math.random()),
+                  pos: randomPos({ x: 0, y: 0 }, 0.2, 2.5),
+                });
+              }
+
               particlesRef.current = [];
               setView(prev => ({ 
                 ...prev, 
                 fuel: CFG.fuel,
                 score: 0,
                 pos: posRef.current,
-                cam: camRef.current,
-                itemKind: itemRef.current.item.kind,
-                itemPos: itemRef.current.pos,
+                items: [...itemsRef.current],
                 particles: [],
                 rot: 0
               }));
