@@ -22,6 +22,13 @@ const demos = [
     desc: "joop-arcade-engine/core의 순수 함수만으로 DOM 렌더러를 새로 만든 미니 시뮬레이터. 렌더러 교체 가능성을 증명합니다.",
     tag: "core API",
   },
+  {
+    href: "/play/dream",
+    emoji: "🌌",
+    title: "몽환 렌더러",
+    desc: "코어 물리는 그대로 두고 그림만 새로 쓴 캔버스 렌더러. 다층 성운 패럴랙스·블룸·림 라이팅·입자 수거 연출·미니멀 UI.",
+    tag: "렌더러 교체",
+  },
 ];
 
 export default function Home() {
@@ -43,12 +50,12 @@ export default function Home() {
             joop-arcade-engine
           </a>
           을 Next.js App Router 프로젝트에 실제로 이식해 보면서 모듈화 수준과
-          이식성을 검증하는 데모입니다. 아래 세 페이지가 각각 다른 통합 깊이를
+          이식성을 검증하는 데모입니다. 아래 네 페이지가 각각 다른 통합 깊이를
           보여줍니다.
         </p>
       </header>
 
-      <section className="grid gap-4 sm:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {demos.map((d) => (
           <Link
             key={d.href}
