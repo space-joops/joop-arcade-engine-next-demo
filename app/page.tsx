@@ -22,6 +22,13 @@ const demos = [
     desc: "joop-arcade-engine/core의 순수 함수만으로 DOM 렌더러를 새로 만든 미니 시뮬레이터. 렌더러 교체 가능성을 증명합니다.",
     tag: "core API",
   },
+  {
+    href: "/play/beautiful",
+    emoji: "✨",
+    title: "그래픽 개선",
+    desc: "Issue #2 제안을 바탕으로 코어 API 위에 다중 패럴랙스, 파티클, 라이팅, 미니멀 UI를 적용한 고품질 렌더러.",
+    tag: "Aesthetics",
+  },
 ];
 
 export default function Home() {
