@@ -33,6 +33,69 @@ type Particle = {
   maxLife: number;
 };
 
+const JoopsRobot = ({ isThrusting }: { isThrusting: boolean }) => (
+  <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_0_20px_rgba(34,211,238,0.9)]">
+    <defs>
+      <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#f8fafc" />
+        <stop offset="100%" stopColor="#94a3b8" />
+      </linearGradient>
+      <linearGradient id="visorGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#0891b2" />
+        <stop offset="100%" stopColor="#020617" />
+      </linearGradient>
+    </defs>
+    {/* Body */}
+    <rect x="25" y="15" width="50" height="65" rx="25" fill="url(#bodyGrad)" stroke="#38bdf8" strokeWidth="2" />
+    {/* Arms */}
+    <path d="M 25 45 Q 10 50 15 65" fill="none" stroke="#64748b" strokeWidth="6" strokeLinecap="round" />
+    <path d="M 75 45 Q 90 50 85 65" fill="none" stroke="#64748b" strokeWidth="6" strokeLinecap="round" />
+    {/* Visor */}
+    <rect x="32" y="30" width="36" height="16" rx="8" fill="url(#visorGrad)" stroke="#22d3ee" strokeWidth="1.5" />
+    {/* Eyes */}
+    <circle cx="42" cy="38" r="3" fill="#67e8f9" className="animate-pulse" />
+    <circle cx="58" cy="38" r="3" fill="#67e8f9" className="animate-pulse" />
+    {/* Thruster Fire */}
+    {isThrusting && (
+      <path d="M 35 80 L 50 105 L 65 80 Z" fill="#22d3ee" className="animate-pulse" opacity="0.9" />
+    )}
+  </svg>
+);
+
+const SatelliteSvg = () => (
+  <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_0_20px_rgba(168,85,247,0.9)]">
+    <defs>
+      <linearGradient id="satGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#c084fc" />
+        <stop offset="100%" stopColor="#4c1d95" />
+      </linearGradient>
+    </defs>
+    {/* Solar Panels */}
+    <rect x="10" y="35" width="30" height="30" fill="#475569" stroke="#94a3b8" strokeWidth="1" rx="4" />
+    <rect x="60" y="35" width="30" height="30" fill="#475569" stroke="#94a3b8" strokeWidth="1" rx="4" />
+    {/* Core */}
+    <rect x="40" y="25" width="20" height="50" fill="url(#satGrad)" stroke="#d8b4fe" strokeWidth="2" rx="10" />
+    {/* Antenna */}
+    <path d="M 50 25 L 50 10" stroke="#94a3b8" strokeWidth="3" />
+    <circle cx="50" cy="8" r="3" fill="#f472b6" className="animate-ping" />
+  </svg>
+);
+
+const FuelSvg = () => (
+  <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_0_20px_rgba(52,211,153,0.9)]">
+    <defs>
+      <linearGradient id="fuelGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#34d399" />
+        <stop offset="100%" stopColor="#065f46" />
+      </linearGradient>
+    </defs>
+    <rect x="30" y="20" width="40" height="60" rx="8" fill="url(#fuelGrad)" stroke="#10b981" strokeWidth="2" />
+    <rect x="40" y="10" width="20" height="10" rx="3" fill="#94a3b8" />
+    <path d="M 45 40 L 55 40 M 45 50 L 55 50 M 45 60 L 55 60" stroke="#022c22" strokeWidth="3" strokeLinecap="round" />
+  </svg>
+);
+
+
 export function BeautifulGame() {
   const posRef = useRef<Vec>({ x: 0.5, y: 0.5 });
   const velRef = useRef<Vec>({ x: 0, y: 0 });
@@ -47,8 +110,8 @@ export function BeautifulGame() {
   const particlesRef = useRef<Particle[]>([]);
   const particleIdRef = useRef(0);
   
-  // 누적 카메라 변위 (패럴랙스 용)
   const camRef = useRef<Vec>({ x: 0, y: 0 });
+  const rotRef = useRef(0);
 
   const [view, setView] = useState({
     pos: { x: 0.5, y: 0.5 },
@@ -61,11 +124,30 @@ export function BeautifulGame() {
     isThrusting: false,
     knob: { x: 0, y: 0 },
     ring: 0,
+    rot: 0,
   });
+  
   const scoreRef = useRef(0);
   const joyRef = useRef({ dir: null as Vec | null, strength: 0, ring: 0 });
   const padRef = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
+
+  // Screen mapping logic to keep an invisible square playing field
+  const [screen, setScreen] = useState({ size: 800, offsetX: 0, offsetY: 0 });
+
+  useEffect(() => {
+    const handleResize = () => {
+      const s = Math.min(window.innerWidth, window.innerHeight);
+      setScreen({
+        size: s,
+        offsetX: (window.innerWidth - s) / 2,
+        offsetY: (window.innerHeight - s) / 2,
+      });
+    };
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => keysRef.current.add(e.code);
@@ -104,6 +186,10 @@ export function BeautifulGame() {
         fuelRef.current = Math.max(0, fuelRef.current - CFG.fuelBurn * strength * dt);
       }
 
+      if (Math.hypot(velRef.current.x, velRef.current.y) > 0.02) {
+        rotRef.current = Math.atan2(velRef.current.y, velRef.current.x) * (180 / Math.PI) + 90;
+      }
+
       const moveX = velRef.current.x * dt;
       const moveY = velRef.current.y * dt;
 
@@ -125,10 +211,9 @@ export function BeautifulGame() {
           scoreRef.current += item.value;
         }
         
-        // 파티클 생성 (수거 이펙트)
-        for (let i = 0; i < 20; i++) {
+        for (let i = 0; i < 25; i++) {
           const angle = Math.random() * Math.PI * 2;
-          const speed = Math.random() * 0.3 + 0.1;
+          const speed = Math.random() * 0.4 + 0.1;
           particlesRef.current.push({
             id: ++particleIdRef.current,
             x: itemPos.x,
@@ -146,22 +231,18 @@ export function BeautifulGame() {
         };
       }
 
-      // 파티클 업데이트 (기체 쪽으로 빨려들어감)
       particlesRef.current = particlesRef.current
         .map(p => {
           let pdx = posRef.current.x - p.x;
           let pdy = posRef.current.y - p.y;
-          
-          // 화면 경계를 넘어가는 경우 최단 거리 계산
           if (pdx > 0.5) pdx -= 1;
           if (pdx < -0.5) pdx += 1;
           if (pdy > 0.5) pdy -= 1;
           if (pdy < -0.5) pdy += 1;
 
           const dist = Math.hypot(pdx, pdy) || 1;
-          
-          p.vx += (pdx / dist) * 2.0 * dt; // 강한 인력
-          p.vy += (pdy / dist) * 2.0 * dt;
+          p.vx += (pdx / dist) * 2.5 * dt; 
+          p.vy += (pdy / dist) * 2.5 * dt;
           
           p.x = wrap(p.x + p.vx * dt);
           p.y = wrap(p.y + p.vy * dt);
@@ -180,6 +261,7 @@ export function BeautifulGame() {
         itemPos: itemRef.current.pos,
         particles: [...particlesRef.current],
         isThrusting,
+        rot: rotRef.current,
       }));
       raf = requestAnimationFrame(tick);
     };
@@ -210,20 +292,19 @@ export function BeautifulGame() {
     setView(prev => ({ ...prev, knob: { x: 0, y: 0 }, ring: 0 }));
   };
 
-  // 패럴랙스 레이어 변위 (background-position용)
   const bgShift1 = { x: -view.cam.x * 200, y: -view.cam.y * 200 };
   const bgShift2 = { x: -view.cam.x * 500, y: -view.cam.y * 500 };
   
   return (
-    <div className="relative w-screen h-screen flex items-center justify-center overflow-hidden bg-[#030612] font-sans text-neutral-100">
-      {/* Layer 1: Stars Parallax */}
+    <div className="relative w-screen h-screen overflow-hidden bg-[#030612] font-sans text-neutral-100 selection:bg-cyan-500/30">
+      {/* Background Layer 1: Stars */}
       <div 
-        className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MDAiIGhlaWdodD0iNDAwIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSJub25lIi8+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iMSIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iMC44Ii8+PGNpcmNsZSBjeD0iMTgwIiBjeT0iMTIwIiByPSIxIiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIwLjUiLz48Y2lyY2xlIGN4PSIyNTAiIGN5PSIzMTAiIHI9IjAuNSIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iMC42Ii8+PGNpcmNsZSBjeD0iMzYwIiBjeT0iMjAwIiByPSIxLjUiIGZpbGw9IiNmZmYiIG9wYWNpdHk9IjAuNCIvPjwvc3ZnPg==')] opacity-70"
+        className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MDAiIGhlaWdodD0iNDAwIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSJub25lIi8+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iMSIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iMC44Ii8+PGNpcmNsZSBjeD0iMTgwIiBjeT0iMTIwIiByPSIxIiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIwLjUiLz48Y2lyY2xlIGN4PSIyNTAiIGN5PSIzMTAiIHI9IjAuNSIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iMC42Ii8+PGNpcmNsZSBjeD0iMzYwIiBjeT0iMjAwIiByPSIxLjUiIGZpbGw9IiNmZmYiIG9wYWNpdHk9IjAuNCIvPjwvc3ZnPg==')] opacity-60"
         style={{ backgroundPosition: `${bgShift1.x}px ${bgShift1.y}px` }}
       />
-      {/* Layer 2: Nebula & Gas Clouds Parallax */}
+      {/* Background Layer 2: Nebula */}
       <div 
-        className="absolute inset-0 opacity-50 mix-blend-screen pointer-events-none"
+        className="absolute inset-0 opacity-60 mix-blend-screen pointer-events-none"
         style={{ 
           backgroundImage: 'radial-gradient(ellipse at 40% 30%, rgba(139, 92, 246, 0.4) 0%, transparent 40%), radial-gradient(ellipse at 70% 60%, rgba(14, 165, 233, 0.3) 0%, transparent 50%), radial-gradient(circle at 10% 80%, rgba(236, 72, 153, 0.2) 0%, transparent 40%)',
           backgroundSize: '800px 800px',
@@ -231,58 +312,40 @@ export function BeautifulGame() {
         }}
       />
 
-      {/* World Arena (Square to prevent physics visual distortion) */}
-      <div 
-        className="relative overflow-hidden border border-white/5 rounded-2xl shadow-[0_0_60px_rgba(0,0,0,0.5)] backdrop-blur-[2px]"
-        style={{ width: 'min(100vw, 100vh)', height: 'min(100vw, 100vh)' }}
-      >
+      {/* Invisible Square Arena Mapped to Screen Center */}
+      <div className="absolute inset-0 pointer-events-none">
+        
         {/* Item */}
         <div
-          className="absolute w-12 h-12 -ml-6 -mt-6 transition-transform duration-500 ease-out flex items-center justify-center"
+          className="absolute w-12 h-12 -ml-6 -mt-6"
           style={{
-            left: `${view.itemPos.x * 100}%`,
-            top: `${view.itemPos.y * 100}%`,
+            left: `${screen.offsetX + view.itemPos.x * screen.size}px`,
+            top: `${screen.offsetY + view.itemPos.y * screen.size}px`,
           }}
         >
-          {view.itemKind === 'fuel' ? (
-             <div className="w-6 h-6 rounded-md bg-gradient-to-tr from-emerald-400 to-teal-600 shadow-[inset_0_0_10px_rgba(255,255,255,0.7),_0_0_25px_rgba(52,211,153,0.7)] animate-pulse rotate-45" />
-          ) : (
-             <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 shadow-[inset_0_0_12px_rgba(255,255,255,0.8),_0_0_30px_rgba(168,85,247,0.8)] flex items-center justify-center">
-                <div className="w-4 h-4 rounded-full bg-white/20 blur-[1px]" />
-             </div>
-          )}
+          {view.itemKind === 'fuel' ? <FuelSvg /> : <SatelliteSvg />}
         </div>
 
-        {/* Player Ship */}
+        {/* Player Ship (Joops Robot) */}
         <div
-          className="absolute w-10 h-10 -ml-5 -mt-5 flex items-center justify-center"
+          className="absolute w-14 h-14 -ml-7 -mt-7 flex items-center justify-center transition-transform duration-75"
           style={{
-            left: `${view.pos.x * 100}%`,
-            top: `${view.pos.y * 100}%`,
+            left: `${screen.offsetX + view.pos.x * screen.size}px`,
+            top: `${screen.offsetY + view.pos.y * screen.size}px`,
+            transform: `rotate(${view.rot}deg)`,
           }}
         >
-          {/* Engine glow when thrusting */}
-          {view.isThrusting && (
-            <div className="absolute inset-[-10px] rounded-full bg-cyan-400/30 blur-md animate-pulse" />
-          )}
-          {/* Main ship body */}
-          <div 
-            className="w-full h-full rounded-full border border-white/50 backdrop-blur-md"
-            style={{
-              background: 'radial-gradient(circle at 35% 35%, rgba(255,255,255,0.9) 0%, rgba(6,182,212,0.8) 50%, rgba(8,145,178,0.9) 100%)',
-              boxShadow: 'inset -4px -4px 10px rgba(0,0,0,0.5), 0 0 35px 8px rgba(34,211,238,0.7)'
-            }}
-          />
+          <JoopsRobot isThrusting={view.isThrusting} />
         </div>
 
         {/* Particle Effects */}
         {view.particles.map(p => (
           <div
             key={p.id}
-            className="absolute w-2 h-2 -ml-1 -mt-1 rounded-full bg-fuchsia-300 shadow-[0_0_12px_3px_rgba(232,121,249,0.9)]"
+            className="absolute w-3 h-3 -ml-1.5 -mt-1.5 rounded-full bg-fuchsia-300 shadow-[0_0_15px_4px_rgba(232,121,249,0.9)]"
             style={{
-              left: `${p.x * 100}%`,
-              top: `${p.y * 100}%`,
+              left: `${screen.offsetX + p.x * screen.size}px`,
+              top: `${screen.offsetY + p.y * screen.size}px`,
               opacity: 1 - (p.life / p.maxLife),
               transform: `scale(${1.5 - (p.life / p.maxLife)})`
             }}
@@ -292,10 +355,11 @@ export function BeautifulGame() {
 
       {/* Game Over / Refill Overlay */}
       {view.fuel <= 0 && (
-        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm pointer-events-auto transition-all">
-          <h2 className="text-4xl font-light tracking-widest text-white mb-6 drop-shadow-[0_0_15px_rgba(255,255,255,0.5)]">
-            OUT OF FUEL
+        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-[#02040a]/80 backdrop-blur-md pointer-events-auto transition-all">
+          <h2 className="text-5xl font-light tracking-widest text-cyan-50 mb-8 drop-shadow-[0_0_20px_rgba(34,211,238,0.6)]">
+            SYSTEM FAILURE
           </h2>
+          <p className="text-cyan-300/60 tracking-[0.2em] mb-12 text-sm">NO FUEL REMAINING</p>
           <button
             onClick={() => {
               fuelRef.current = CFG.fuel;
@@ -303,6 +367,7 @@ export function BeautifulGame() {
               posRef.current = { x: 0.5, y: 0.5 };
               velRef.current = { x: 0, y: 0 };
               camRef.current = { x: 0, y: 0 };
+              rotRef.current = 0;
               itemRef.current = {
                 item: pickArcadeItem(CFG, 1, 0),
                 pos: { x: 0.25, y: 0.3 },
@@ -316,12 +381,13 @@ export function BeautifulGame() {
                 cam: camRef.current,
                 itemKind: itemRef.current.item.kind,
                 itemPos: itemRef.current.pos,
-                particles: []
+                particles: [],
+                rot: 0
               }));
             }}
-            className="px-8 py-3 rounded-full border border-cyan-400/50 bg-cyan-900/30 text-cyan-100 hover:bg-cyan-800/50 hover:border-cyan-300 hover:shadow-[0_0_20px_rgba(34,211,238,0.4)] transition-all tracking-wider text-sm"
+            className="px-10 py-4 rounded-full border border-cyan-400/50 bg-cyan-900/40 text-cyan-50 hover:bg-cyan-800/60 hover:border-cyan-300 hover:shadow-[0_0_30px_rgba(34,211,238,0.5)] transition-all tracking-[0.3em] text-sm"
           >
-            REFILL & RESTART
+            REBOOT SYSTEM
           </button>
         </div>
       )}
@@ -329,39 +395,39 @@ export function BeautifulGame() {
       {/* UI Overlay */}
       <div className="absolute inset-0 pointer-events-none">
         
-        {/* Minimal Score & Fuel */}
-        <div className="absolute bottom-10 right-10 flex flex-col items-end gap-1 text-right pointer-events-auto">
-          <div className="text-[10px] font-bold tracking-[0.3em] text-white/40 uppercase">
+        {/* Score & Fuel */}
+        <div className="absolute top-8 right-8 flex flex-col items-end gap-1 text-right pointer-events-auto">
+          <div className="text-[10px] font-bold tracking-[0.4em] text-white/50 uppercase">
             Score
           </div>
-          <div className="text-6xl font-extralight tabular-nums text-white/90 drop-shadow-[0_0_20px_rgba(255,255,255,0.3)]">
+          <div className="text-6xl font-light tabular-nums text-white drop-shadow-[0_0_15px_rgba(255,255,255,0.4)]">
             {view.score.toString().padStart(4, '0')}
           </div>
           
-          <div className="mt-6 flex items-center gap-4">
-            <span className="text-[10px] font-bold tracking-[0.2em] text-white/40 uppercase">Fuel</span>
-            <div className="h-1 w-40 overflow-hidden rounded-full bg-white/10 backdrop-blur-md">
+          <div className="mt-4 flex items-center gap-4 bg-black/20 p-2 pr-4 pl-5 rounded-full backdrop-blur-md border border-white/10">
+            <span className="text-[9px] font-bold tracking-[0.2em] text-cyan-300 uppercase">Fuel</span>
+            <div className="h-1.5 w-32 overflow-hidden rounded-full bg-white/10">
               <div
-                className="h-full bg-gradient-to-r from-cyan-400 to-blue-500 shadow-[0_0_10px_rgba(34,211,238,0.8)] transition-[width] duration-75"
+                className="h-full bg-gradient-to-r from-cyan-400 to-blue-500 shadow-[0_0_15px_rgba(34,211,238,1)] transition-[width] duration-75"
                 style={{ width: `${(view.fuel / CFG.fuel) * 100}%` }}
               />
             </div>
           </div>
         </div>
 
-        {/* Minimal Navigation */}
+        {/* Back Link */}
         <Link 
           href="/"
-          className="absolute top-8 left-8 flex items-center gap-3 rounded-full bg-white/5 border border-white/10 px-5 py-2.5 text-xs tracking-wider text-white/70 backdrop-blur-xl transition-all hover:bg-white/10 hover:text-white pointer-events-auto"
+          className="absolute top-8 left-8 flex items-center gap-3 rounded-full bg-white/5 border border-white/10 px-5 py-2.5 text-xs tracking-[0.1em] text-white/70 backdrop-blur-xl transition-all hover:bg-white/10 hover:text-white pointer-events-auto"
         >
           <svg className="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
           </svg>
-          우주 지도
+          MAP
         </Link>
 
         {/* Virtual Joystick */}
-        <div className="absolute bottom-10 left-10 pointer-events-auto touch-none">
+        <div className="absolute bottom-12 left-12 pointer-events-auto touch-none">
           <div
             ref={padRef}
             onPointerDown={(e) => {
@@ -372,26 +438,23 @@ export function BeautifulGame() {
             onPointerMove={(e) => dragging.current && updateJoy(e)}
             onPointerUp={releaseJoy}
             onPointerCancel={releaseJoy}
-            className="relative h-32 w-32 shrink-0 select-none rounded-full border border-white/10 bg-white/5 backdrop-blur-md shadow-[inset_0_0_20px_rgba(255,255,255,0.05)]"
+            className="relative h-36 w-36 shrink-0 select-none rounded-full border border-white/10 bg-black/20 backdrop-blur-lg shadow-[inset_0_0_30px_rgba(255,255,255,0.05)]"
           >
             {[1, 2, 3, 4, 5].map((r) => (
               <span
                 key={r}
-                className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border transition-colors duration-200 ${
-                  view.ring >= r ? "border-cyan-400/60 shadow-[0_0_10px_rgba(34,211,238,0.3)]" : "border-white/5"
+                className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border transition-all duration-300 ${
+                  view.ring >= r ? "border-cyan-400/80 shadow-[0_0_15px_rgba(34,211,238,0.4)] scale-105" : "border-white/5"
                 }`}
                 style={{ width: (RING_RADIUS * 2 * r) / 5, height: (RING_RADIUS * 2 * r) / 5 }}
               />
             ))}
             <span
-              className="pointer-events-none absolute left-1/2 top-1/2 h-10 w-10 rounded-full bg-gradient-to-br from-cyan-300 to-blue-500 shadow-[0_0_15px_rgba(34,211,238,0.6)]"
+              className="pointer-events-none absolute left-1/2 top-1/2 h-12 w-12 rounded-full bg-gradient-to-br from-cyan-300 to-blue-600 shadow-[0_0_20px_rgba(34,211,238,0.7)] flex items-center justify-center transition-transform duration-75"
               style={{ transform: `translate(calc(-50% + ${view.knob.x}px), calc(-50% + ${view.knob.y}px))` }}
             >
-               <span className="absolute inset-1 rounded-full border border-white/40" />
+               <span className="w-8 h-8 rounded-full border border-white/50" />
             </span>
-          </div>
-          <div className="mt-4 text-center text-[10px] tracking-widest text-white/30 uppercase">
-            WASD / Touch to move
           </div>
         </div>
       </div>
