@@ -79,9 +79,9 @@ export default function HeadlessPage() {
           성립하지 않는 결함으로,{" "}
           <a
             className="underline underline-offset-4"
-            href="https://github.com/space-joops/joop-arcade-engine/issues"
+            href="https://github.com/space-joops/joop-arcade-engine/issues/2"
           >
-            엔진 저장소에 이슈로 보고
+            엔진 저장소에 이슈 #2로 보고
           </a>
           했습니다. (일반 Node.js 스크립트에서는 배너 문자열이 무해하므로 정상
           동작합니다.)
