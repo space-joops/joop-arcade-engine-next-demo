@@ -9,13 +9,18 @@
 **배포**: https://joop-arcade-engine-next-demo.vercel.app
 **평가 리포트**: [EVALUATION.md](./EVALUATION.md)
 
-## 페이지 구성 — 통합 깊이 3단계
+## 페이지 구성 — 통합 깊이 4단계
 
 | 경로 | 내용 | 코드 |
 |---|---|---|
 | [`/play`](https://joop-arcade-engine-next-demo.vercel.app/play) | `<ArcadeGame>` 최소 통합 + `onGameOver` 로 기록 수집 | [`app/play/game.tsx`](./app/play/game.tsx) |
 | [`/play/custom`](https://joop-arcade-engine-next-demo.vercel.app/play/custom) | 공개 props 전체를 프리셋 3종으로 시연 (물리 밸런스 · 영어 i18n · 무음 모드) | [`app/play/custom/custom-game.tsx`](./app/play/custom/custom-game.tsx) |
 | [`/headless`](https://joop-arcade-engine-next-demo.vercel.app/headless) | `/core` 순수 함수만으로 만든 **DOM 렌더러** 시뮬레이터 + RSC 호환성 라이브 검증 | [`app/headless/simulator.tsx`](./app/headless/simulator.tsx) |
+| [`/play/aurora`](https://joop-arcade-engine-next-demo.vercel.app/play/aurora) | `/core` 위에 **캔버스 렌더러를 통째로 새로** 쓴 밝은 파스텔 버전 — 포스트프로세스 블룸 · 베이크 DOF · 빨려드는 빛 입자 ([이슈 #2](https://github.com/space-joops/joop-arcade-engine-next-demo/issues/2)) | [`app/play/aurora/`](./app/play/aurora/) |
+
+`/headless` 가 "코어로 렌더러를 만들 수 있다"를 증명한다면, `/play/aurora` 는 한 걸음 더 나아가
+"코어로 **완성된 다른 아트 디렉션의 게임**을 만들 수 있다"를 보여줍니다. 물리·자력·스폰·수거 판정은
+전부 엔진 core 함수 그대로이고 그림만 새로 그렸습니다.
 
 ## 엔진 설치 (Next.js 프로젝트 기준)
 
