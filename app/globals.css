@@ -24,3 +24,53 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/*
+  /play/aurora 전용 애니메이션.
+  나머지 트랜지션은 전부 WAAPI(element.animate)로 TS 안에서 처리하므로 전역 CSS 오염이 최소다.
+  여기 둘만 CSS 인 이유: 오버레이 등장은 마운트와 동시에 시작돼야 하고(WAAPI 는 ref 가 붙은 뒤),
+  저연료 호흡은 무한 반복이라 motion-reduce variant 로 끄는 게 자연스럽다.
+*/
+@theme {
+  --animate-aurora-fade: aurora-fade 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-aurora-breathe: aurora-breathe 2.6s ease-in-out infinite;
+
+  @keyframes aurora-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes aurora-breathe {
+    0%,
+    100% {
+      opacity: 0.35;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+}
+
+/*
+  밝은 파스텔 배경 위의 흰 반투명 HUD 는 레퍼런스 디자인에 충실하지만 WCAG AA 를 통과하지 못한다.
+  캔버스의 하단 비네트 + text-shadow + 불투명도 하한(/60)으로 실사용 대비는 확보했고,
+  대비를 더 원하는 사용자에게는 유리를 불투명하게 바꿔 준다.
+*/
+@media (prefers-contrast: more) {
+  [data-aurora-hud] {
+    --glass-bg: rgba(255, 255, 255, 0.82);
+    --glass-fg: #2b2350;
+    text-shadow: none;
+  }
+
+  [data-aurora-hud] .backdrop-blur-md,
+  [data-aurora-hud] [class*="bg-white/2"],
+  [data-aurora-hud] [class*="bg-white/3"] {
+    background-color: var(--glass-bg);
+    color: var(--glass-fg);
+  }
+}

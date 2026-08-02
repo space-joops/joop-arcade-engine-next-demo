@@ -22,6 +22,13 @@ const demos = [
     desc: "joop-arcade-engine/core의 순수 함수만으로 DOM 렌더러를 새로 만든 미니 시뮬레이터. 렌더러 교체 가능성을 증명합니다.",
     tag: "core API",
   },
+  {
+    href: "/play/aurora",
+    emoji: "🌌",
+    title: "몽환 힐링",
+    desc: "core 위에 밝은 파스텔 캔버스 렌더러를 통째로 새로 얹은 버전. 포스트프로세스 블룸·베이크 DOF·빨려드는 빛 입자로 같은 게임을 전혀 다른 아트 디렉션으로 보여줍니다.",
+    tag: "Issue #2",
+  },
 ];
 
 export default function Home() {
@@ -48,7 +55,7 @@ export default function Home() {
         </p>
       </header>
 
-      <section className="grid gap-4 sm:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {demos.map((d) => (
           <Link
             key={d.href}
